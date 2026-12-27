@@ -4,12 +4,13 @@ namespace DiscordAuth;
 
 use MediaWiki\Permissions\Authority;
 use MediaWiki\User\UserIdentity;
-use Title;
-use Status;
-use HTMLForm;
-use RequestContext;
-use RestCord\DiscordClient;
-use MalformedTitleException;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Html\Html;
+use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Output\OutputPage;
+use MediaWiki\Status\Status;
+use MediaWiki\Title\MalformedTitleException;
+use MediaWiki\Title\Title;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Revision\ContributionsLookup;
 use MediaWiki\User\UserGroupManager;
@@ -18,14 +19,14 @@ use MediaWiki\Logger\LoggerFactory;
 
 class DiscordAuthHooks {
 
-	protected $discordClient;
+	protected $discordGuildClient;
 	protected $guildId;
 	protected $config;
 	protected $logger;
 
 	public function __construct() {
-		/** @var DiscordClient $discordClient */
-		$this->discordClient = MediaWikiServices::getInstance()->get('DiscordClient');
+		/** @var DiscordGuildClient $discordGuildClient */
+		$this->discordGuildClient = MediaWikiServices::getInstance()->get('DiscordGuildClient');
 		$this->config = MediaWikiServices::getInstance()->getMainConfig();
 		$this->guildId = $this->config->get('DiscordGuildId');
 		// Accessing this in checkDiscordUser returns null for some reason?
@@ -40,11 +41,11 @@ class DiscordAuthHooks {
 	 * - draws a form for creating new pages
 	 * - shows current User recent contributions
 	 *
-	 * @param \OutputPage $out
+	 * @param OutputPage $out
 	 * @param $text
-	 * @throws \MWException
+	 * @throws \MediaWiki\Exception\MWException
 	 */
-	public function onOutputPageBeforeHTML( \OutputPage $out, &$text ) {
+	public function onOutputPageBeforeHTML( OutputPage $out, &$text ) {
 		if ( $this->config->get('DiscordShowUserContributionsOnMainPage') !== true ) {
 			return;
 		}
@@ -96,11 +97,11 @@ class DiscordAuthHooks {
 			$out->getAuthority()
 		);
 
-		$text .= \Html::element('h3', [], 'Your recent contributions:');
+		$text .= Html::element('h3', [], 'Your recent contributions:');
 		foreach($linksToRecentEditsByCurrentAuthor as $link) {
-			$text .= \Html::openElement( 'p' );
-			$text .= \Html::element( 'a', ['href' => $link['url']], $link['anchor']);
-			$text .= \Html::closeElement( 'p' );
+			$text .= Html::openElement( 'p' );
+			$text .= Html::element( 'a', ['href' => $link['url']], $link['anchor']);
+			$text .= Html::closeElement( 'p' );
 		}
 	}
 
@@ -179,13 +180,13 @@ class DiscordAuthHooks {
 		}
 
 		if ( $this->config->get('DiscordCollectEmail') === true ) {
-			$dbr = wfGetDB( DB_MASTER );
-			$user = $dbr->select(
-				'user',
-				['user_name'],
-				['user_email' => $user_info['email']],
-				__METHOD__
-			)->fetchObject();
+			$user = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()
+				->newSelectQueryBuilder()
+				->select( 'user_name' )
+				->from( 'user' )
+				->where( [ 'user_email' => $user_info['email'] ] )
+				->caller( __METHOD__ )
+				->fetchRow();
 
 			if ( $user ) {
 				$user_info['name'] = $user->user_name;
@@ -205,15 +206,13 @@ class DiscordAuthHooks {
 	 */
 	protected function checkDiscordUser(string $discordUserId, int $discordGuildId, array $approvedRoleNames, bool $allowAllUsers ) {
 		LoggerFactory::getInstance( 'DiscordAuth' )->debug("Checking User {$discordUserId}");
-		$member = $this->discordClient->guild->getGuildMember(
-			['guild.id' => $discordGuildId, 'user.id' => (int) $discordUserId]
-		);
+		$member = $this->discordGuildClient->getMember( (string)$discordGuildId, $discordUserId );
 
 		if ($allowAllUsers) {
 			return true;
 		}
 
-		$memberRolesJson = json_encode($member->roles);
+		$memberRolesJson = json_encode($member['roles']);
 		LoggerFactory::getInstance( 'DiscordAuth' )->debug("Member has roles {$memberRolesJson}");
 
 		$roleIds = $this->getApprovedDiscordRolesIdsByNames( $discordGuildId, $approvedRoleNames );
@@ -226,7 +225,7 @@ class DiscordAuthHooks {
 		}
 
 		foreach ( $roleIds as $roleId ) {
-			if ( in_array( $roleId, $member->roles ) ) {
+			if ( in_array( $roleId, $member['roles'], true ) ) {
 				return true;
 			}
 		}
@@ -241,12 +240,12 @@ class DiscordAuthHooks {
 	 * @return array
 	 */
 	protected function getApprovedDiscordRolesIdsByNames( $guildId, $roleNames ) {
-		$roleObjects = $this->discordClient->guild->getGuildRoles( ['guild.id' => $guildId] );
+		$roleObjects = $this->discordGuildClient->getRoles( (string)$guildId );
 		$roleIds = [];
 		foreach( $roleObjects as $roleObject ) {
 			foreach ( $roleNames as $roleName ) {
-				if ( strtolower( $roleName ) === strtolower( $roleObject->name ) ) {
-					$roleIds[] = $roleObject->id;
+				if ( strtolower( $roleName ) === strtolower( $roleObject['name'] ) ) {
+					$roleIds[] = $roleObject['id'];
 				}
 			}
 		}

@@ -8,7 +8,7 @@
   "description": "Allow users from specified Discord server access to your wiki",
   "type": "extension",
   "requires": {
-	"MediaWiki": ">= 1.35.0",
+	"MediaWiki": ">= 1.47.0",
 	"extensions": {
 	  "PluggableAuth": ">= 6.0",
 	  "WSOAuth": ">= 7.0.0"

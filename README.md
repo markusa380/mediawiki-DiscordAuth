@@ -8,12 +8,9 @@ Purpose: give access to some users of [Shroomok Discord Community](https://disco
 * [mediawiki-extensions-PluggableAuth](https://github.com/wikimedia/mediawiki-extensions-PluggableAuth)
 * [mediawiki-extensions-WSOAuth](https://github.com/wikimedia/mediawiki-extensions-WSOAuth)
 * [Discord Provider for OAuth 2.0 Client](https://github.com/wohali/oauth2-discord-new)
-* [RestCord - Discord API](https://github.com/restcord/restcord)
 
 ## Create composer.local.json before installation
-This extension has a dependency on particular version of one package which can be installed only from GitHub.
-
-That's why you need to edit (or create) a composer.local.json at the root of your wiki folder
+To let Composer install the dependencies of this extension, edit (or create) a composer.local.json at the root of your wiki folder
 
 ### Composer.local.json
 ```json

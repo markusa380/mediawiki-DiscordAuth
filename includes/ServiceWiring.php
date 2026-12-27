@@ -1,12 +1,14 @@
 <?php
 
+use DiscordAuth\DiscordGuildClient;
 use MediaWiki\MediaWikiServices;
-use RestCord\DiscordClient;
 
 /** @phpcs-require-sorted-array */
 return [
-	'DiscordClient' => function ( MediaWikiServices $services ) {
-		$botToken = $services->getMainConfig()->get('DiscordAuthBotToken');
-		return new DiscordClient( ['token' => $botToken] );
+	'DiscordGuildClient' => static function ( MediaWikiServices $services ): DiscordGuildClient {
+		return new DiscordGuildClient(
+			$services->getHttpRequestFactory(),
+			(string)$services->getMainConfig()->get( 'DiscordAuthBotToken' )
+		);
 	},
 ];
